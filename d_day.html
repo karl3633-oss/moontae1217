@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>학기 일정 D-day 안내판</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f4f6f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-num {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+    }
+    /* 스크롤바 숨김 처리 (가로 필터 스크롤용) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 이번 주 일정 강조용 은은한 펄스 애니메이션 */
+    @keyframes soft-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0); }
+    }
+    .this-week-dot {
+      animation: soft-pulse 2s infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-12">
+
+  <!-- 상단 헤더 (학교 게시판 느낌) -->
+  <header class="bg-slate-800 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-300 font-medium tracking-wide" id="today-date-text">오늘 날짜 불러오는 중...</p>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight mt-0.5 flex items-center gap-2">
+            <span>📌</span> 우리 반 학기 일정 안내판
+          </h1>
+        </div>
+        <div class="bg-slate-700/80 px-2.5 py-1.5 rounded-lg text-center border border-slate-600">
+          <span class="block text-[10px] text-slate-300 leading-none">다가오는 일정</span>
+          <span class="block text-sm font-bold text-amber-300 font-num mt-0.5" id="upcoming-count">0건</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4">
+    <!-- 다가오는 가장 가까운 주요 일정 하이라이트 카드 -->
+    <section id="next-event-card" class="mb-5 hidden">
+      <!-- JS로 동적 렌더링 -->
+    </section>
+
+    <!-- 필터 영역 (유형 필터 + 과목 필터) -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 mb-5 space-y-3">
+      <!-- 유형 필터 (버튼 탭) -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-semibold text-slate-500">유형별 보기</span>
+          <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+            <input type="checkbox" id="hide-past-toggle" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5">
+            지난 일정 숨기기
+          </label>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="type-filters">
+          <button data-type="전체" class="type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-800 text-white shadow-sm">전체</button>
+          <button data-type="수행평가" class="type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">수행평가</button>
+          <button data-type="시험" class="type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">시험</button>
+          <button data-type="행사" class="type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">행사</button>
+        </div>
+      </div>
+
+      <!-- 과목 필터 (드롭다운) -->
+      <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
+        <label for="subject-filter" class="text-xs font-semibold text-slate-500 shrink-0">과목 선택</label>
+        <select id="subject-filter" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+          <option value="전체">모든 과목 보기</option>
+          <!-- JS로 과목 목록 자동 채움 -->
+        </select>
+      </div>
+    </section>
+
+    <!-- 세로 타임라인 일정 목록 -->
+    <section id="timeline-container" class="relative pl-4 space-y-4">
+      <!-- 세로 기준선 (배경) -->
+      <div class="absolute top-2 bottom-2 left-[19px] w-0.5 bg-slate-200 rounded-full" id="timeline-line"></div>
+      <!-- JS로 일정 카드 렌더링 -->
+    </section>
+
+    <!-- 검색 결과 없음 안내 -->
+    <div id="empty-state" class="hidden text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300 mt-4">
+      <p class="text-3xl mb-2">📭</p>
+      <p class="text-sm font-semibold text-slate-600">조건에 맞는 일정이 없습니다.</p>
+      <p class="text-xs text-slate-400 mt-1">필터를 변경하거나 지난 일정 숨기기를 해제해 보세요.</p>
+    </div>
+  </main>
+
+  <footer class="max-w-lg mx-auto px-4 mt-8 text-center">
+    <p class="text-[11px] text-slate-400">
+      * 일정은 학교 사정에 따라 변경될 수 있습니다. 변경 시 선생님이 공지합니다.
+    </p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // [선생님용 일정 관리 영역]
+    // 아래 배열의 일정만 수정하면 안내판이 자동으로 업데이트됩니다.
+    // 날짜 형식: 'YYYY-MM-DD', 유형: '수행평가' | '시험' | '행사'
+    // =========================================================================
+    function getRelativeDate(offsetDays) {
+      // 오늘 기준으로 예시 날짜가 항상 적절하게(과거/이번 주/미래) 보이도록 생성하는 도우미 함수입니다.
+      // 실제 사용 시에는 '2026-12-20' 처럼 직접 날짜 문자열을 적어주시면 됩니다.
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const schedules = [
+      // 지난 일정 예시
+      { date: getRelativeDate(-10), subject: '국어', title: '문학 작품 비평문 작성 제출', type: '수행평가' },
+      { date: getRelativeDate(-4),  subject: '공통', title: '2학기 동아리 활동 최종 발표회', type: '행사' },
+
+      // 이번 주 일정 예시 (오늘부터 +6일 이내)
+      { date: getRelativeDate(0),   subject: '영어', title: '영어 에세이 말하기 평가 (2차)', type: '수행평가' },
+      { date: getRelativeDate(2),   subject: '수학', title: '수학II 단원 마무리 문제 풀이 제출', type: '수행평가' },
+      { date: getRelativeDate(4),   subject: '과학', title: '기체 법칙 실험 보고서 마감', type: '수행평가' },
+
+      // 다가오는 미래 일정 예시
+      { date: getRelativeDate(9),   subject: '공통', title: '기말고사 시험 범위 최종 공지 및 Q&A', type: '행사' },
+      { date: getRelativeDate(14),  subject: '국어', title: '2학기 기말고사 (국어 / 사회)', type: '시험' },
+      { date: getRelativeDate(15),  subject: '수학', title: '2학기 기말고사 (수학 / 과학)', type: '시험' },
+      { date: getRelativeDate(16),  subject: '영어', title: '2학기 기말고사 (영어 / 한국사)', type: '시험' },
+      { date: getRelativeDate(23),  subject: '공통', title: '종업식 및 겨울방학 안내', type: '행사' },
+    ];
+    // =========================================================================
+
+    // 상태 관리 변수
+    let selectedType = '전체';
+    let selectedSubject = '전체';
+    let hidePast = false;
+
+    // 오늘 날짜 (00:00:00 기준)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // 날짜 문자열('YYYY-MM-DD')을 Date 객체로 변환
+    function parseDate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    // D-day 계산 (오늘 - 대상일 차이의 일수)
+    function getDiffDays(dateStr) {
+      const target = parseDate(dateStr);
+      const diffTime = target.getTime() - today.getTime();
+      return Math.round(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    // 요일 구하기
+    function formatDisplayDate(dateStr) {
+      const d = parseDate(dateStr);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+    }
+
+    // D-day 텍스트 포맷팅
+    function formatDday(diff) {
+      if (diff === 0) return 'D-DAY';
+      if (diff > 0) return `D-${diff}`;
+      return `D+${Math.abs(diff)}`;
+    }
+
+    // 유형별 스타일 토큰
+    function getTypeStyle(type) {
+      switch (type) {
+        case '시험':
+          return {
+            badge: 'bg-rose-100 text-rose-700 border-rose-200',
+            dot: 'bg-rose-500',
+            accentText: 'text-rose-600'
+          };
+        case '수행평가':
+          return {
+            badge: 'bg-blue-100 text-blue-700 border-blue-200',
+            dot: 'bg-blue-500',
+            accentText: 'text-blue-600'
+          };
+        case '행사':
+        default:
+          return {
+            badge: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+            dot: 'bg-emerald-500',
+            accentText: 'text-emerald-600'
+          };
+      }
+    }
+
+    // 헤더 오늘 날짜 표시 및 과목 드롭다운 초기화
+    function initPage() {
+      const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+      const todayStr = `${today.getFullYear()}년 ${today.getMonth() + 1}월 ${today.getDate()}일 ${days[today.getDay()]}`;
+      document.getElementById('today-date-text').textContent = `오늘 · ${todayStr}`;
+
+      // 과목 목록 추출 (중복 제거)
+      const subjects = Array.from(new Set(schedules.map(s => s.subject))).sort();
+      const selectEl = document.getElementById('subject-filter');
+      subjects.forEach(subj => {
+        const opt = document.createElement('option');
+        opt.value = subj;
+        opt.textContent = subj;
+        selectEl.appendChild(opt);
+      });
+
+      // 다가오는 일정 개수 계산
+      const upcomingCount = schedules.filter(s => getDiffDays(s.date) >= 0).length;
+      document.getElementById('upcoming-count').textContent = `${upcomingCount}건`;
+
+      // 이벤트 리스너 등록
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedType = btn.dataset.type;
+          updateTypeButtonUI();
+          renderTimeline();
+        });
+      });
+
+      document.getElementById('subject-filter').addEventListener('change', (e) => {
+        selectedSubject = e.target.value;
+        renderTimeline();
+      });
+
+      document.getElementById('hide-past-toggle').addEventListener('change', (e) => {
+        hidePast = e.target.checked;
+        renderTimeline();
+      });
+
+      renderNextEventHighlight();
+      renderTimeline();
+    }
+
+    // 유형 필터 버튼 활성화 스타일 변경
+    function updateTypeButtonUI() {
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        if (btn.dataset.type === selectedType) {
+          btn.className = 'type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-800 text-white shadow-sm';
+        } else {
+          btn.className = 'type-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+    }
+
+    // 가장 가까운 다음 일정 상단 하이라이트 카드 렌더링
+    function renderNextEventHighlight() {
+      const container = document.getElementById('next-event-card');
+      const upcoming = schedules
+        .map(item => ({ ...item, diff: getDiffDays(item.date) }))
+        .filter(item => item.diff >= 0)
+        .sort((a, b) => a.diff - b.diff);
+
+      if (upcoming.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+
+      const next = upcoming[0];
+      const ddayText = formatDday(next.diff);
+      const isToday = next.diff === 0;
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-4 text-white shadow-md flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/20 backdrop-blur-sm">가장 가까운 일정</span>
+              <span class="text-xs text-blue-100 font-medium">${formatDisplayDate(next.date)}</span>
+            </div>
+            <p class="text-sm sm:text-base font-bold truncate">${next.title}</p>
+            <p class="text-xs text-blue-100 mt-0.5">${next.subject} · ${next.type}</p>
+          </div>
+          <div class="shrink-0 text-right bg-white/15 backdrop-blur-sm rounded-xl px-3.5 py-2 border border-white/20">
+            <span class="block text-2xl sm:text-3xl font-extrabold font-num leading-none ${isToday ? 'text-amber-300' : 'text-white'}">${ddayText}</span>
+          </div>
+        </div>
+      `;
+      container.classList.remove('hidden');
+    }
+
+    // 세로 타임라인 렌더링
+    function renderTimeline() {
+      const container = document.getElementById('timeline-container');
+      const emptyState = document.getElementById('empty-state');
+      const line = document.getElementById('timeline-line');
+
+      // 필터링 및 날짜 오름차순 정렬
+      const filtered = schedules
+        .map(item => ({ ...item, diff: getDiffDays(item.date) }))
+        .filter(item => {
+          if (selectedType !== '전체' && item.type !== selectedType) return false;
+          if (selectedSubject !== '전체' && item.subject !== selectedSubject) return false;
+          if (hidePast && item.diff < 0) return false;
+          return true;
+        })
+        .sort((a, b) => parseDate(a.date) - parseDate(b.date));
+
+      // 기존 카드 제거 (세로 기준선 line 요소는 유지)
+      Array.from(container.children).forEach(child => {
+        if (child.id !== 'timeline-line') child.remove();
+      });
+
+      if (filtered.length === 0) {
+        line.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      line.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(item => {
+        const isPast = item.diff < 0;
+        const isToday = item.diff === 0;
+        const isThisWeek = item.diff >= 0 && item.diff <= 6; // 오늘부터 6일 이내 강조
+        const style = getTypeStyle(item.type);
+
+        const itemEl = document.createElement('div');
+        itemEl.className = `relative pl-7 transition-opacity ${isPast ? 'opacity-50 grayscale-[30%]' : 'opacity-100'}`;
+
+        // 타임라인 점(Dot) 스타일
+        const dotClass = isPast
+          ? 'bg-slate-300 border-2 border-white'
+          : isThisWeek
+            ? `${style.dot} border-2 border-white this-week-dot`
+            : `${style.dot} border-2 border-white`;
+
+        // 카드 컨테이너 스타일 (이번 주 일정은 테두리와 그림자 강조)
+        const cardClass = isToday
+          ? 'bg-blue-50/70 border-2 border-blue-500 shadow-md'
+          : isThisWeek
+            ? 'bg-white border-2 border-blue-300 shadow-sm'
+            : 'bg-white border border-slate-200/90 shadow-xs';
+
+        // D-day 크게 표시하는 부분 색상
+        const ddayColor = isPast
+          ? 'text-slate-400'
+          : isToday
+            ? 'text-blue-600'
+            : isThisWeek
+              ? 'text-indigo-600'
+              : 'text-slate-700';
+
+        // 상태 배지
+        let statusTag = '';
+        if (isToday) {
+          statusTag = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-600 text-white">오늘</span>`;
+        } else if (isThisWeek) {
+          statusTag = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">이번 주</span>`;
+        } else if (isPast) {
+          statusTag = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-200 text-slate-500">종료</span>`;
+        }
+
+        itemEl.innerHTML = `
+          <!-- 타임라인 노드 점 -->
+          <span class="absolute left-[14px] top-5 w-3 h-3 rounded-full z-10 ${dotClass}"></span>
+
+          <!-- 일정 카드 -->
+          <article class="rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 ${cardClass}">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="text-xs font-semibold text-slate-500">${formatDisplayDate(item.date)}</span>
+                ${statusTag}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${style.badge}">${item.type}</span>
+              </div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-800 leading-snug ${isPast ? 'line-through decoration-slate-400' : ''}">
+                ${item.title}
+              </h3>
+              <p class="text-xs font-medium text-slate-500 mt-1">
+                과목: <span class="text-slate-700 font-semibold">${item.subject}</span>
+              </p>
+            </div>
+
+            <!-- 오른쪽 D-day 크게 표시 -->
+            <div class="shrink-0 text-right pl-2 border-l border-slate-100 min-w-[68px]">
+              <span class="block text-xl sm:text-2xl font-extrabold font-num tracking-tight ${ddayColor}">
+                ${formatDday(item.diff)}
+              </span>
+            </div>
+          </article>
+        `;
+
+        container.appendChild(itemEl);
+      });
+    }
+
+    // 페이지 로드 시 실행
+    window.addEventListener('DOMContentLoaded', initPage);
+  </script>
+</body>
+</html>
